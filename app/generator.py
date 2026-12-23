@@ -326,7 +326,7 @@ def generate_listing_mock(pim: dict, platform: str, language: str = "en") -> dic
     bullets = _bullets_en(pim, n_bullets)
     description = _description_en(pim)
     seo_meta = f"Shop {pim.get('category_en', 'the product')} with {pim.get('attributes', {}).get('material', 'premium')} build. " \
-               f"{pim.get('selling_points', ['Great quality'])[0][:100]}"
+               f"{(pim.get('selling_points') or ['Great quality'])[0][:100]}"
     if language != "en":
         loc = _localized_listing(pim, platform, language)
         title, bullets, description, seo_meta = loc["title"], loc["bullets"], loc["description"], loc["seo_meta"]

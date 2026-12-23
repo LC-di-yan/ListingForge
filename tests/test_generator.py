@@ -72,3 +72,12 @@ def test_titles_layout_core_keywords():
 def test_aliexpress_mock_contains_promo_words_for_demo():
     t = generate_listing_mock(PIM_BOTTLE, "aliexpress", "en")["title"]
     assert "Hot Sale" in t or "Free Shipping" in t  # 规则引擎演示剧本的一部分
+
+
+def test_empty_selling_points_does_not_crash():
+    """表单未填功能点 → 卖点为空列表时，生成 SEO 元信息走兜底卖点，不再越界崩溃"""
+    pim = structure_product_mock("竹制牙刷", "牙刷", [], 6.99, "")
+    assert pim["selling_points"] == []
+    for platform in PLATFORM_SPEC:
+        l = generate_listing_mock(pim, platform, "en")
+        assert l["title"] and l["bullets"] and l["seo_meta"]
