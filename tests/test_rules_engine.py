@@ -11,7 +11,6 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 def test_registry_covers_all_declared_types():
     """注册表覆盖规则库中声明的全部规则类型与修复钩子（v1.4 F2 结构回归）"""
-    import json
     declared_types, declared_fixes = set(), set()
     for p in rules_engine.PLATFORMS:
         for r in rules_engine.load_rules(p)["rules"]:

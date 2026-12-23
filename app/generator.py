@@ -340,7 +340,6 @@ def generate_listing_mock(pim: dict, platform: str, language: str = "en") -> dic
 # ---------- 百炼真实模式 ----------
 
 def _dashscope_chat(messages: list, model: str = CHAT_MODEL, image_b64: str | None = None) -> str:
-    import base64
     import httpx
     api_key = os.environ.get("DASHSCOPE_API_KEY")
     assert api_key, "DASHSCOPE_API_KEY 未设置"
