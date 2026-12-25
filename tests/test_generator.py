@@ -88,6 +88,9 @@ def test_null_selling_points_and_scenarios_do_not_crash():
     pim = structure_product_mock("竹制牙刷", "牙刷", [], 6.99, "")
     pim["selling_points"] = None
     pim["use_scenarios"] = []
+    pim["attributes"] = None
+    pim["keywords"] = None
+    pim["category_en"] = None
     for platform in PLATFORM_SPEC:
         l = generate_listing_mock(pim, platform, "en")
         assert l["title"] and l["bullets"] and l["description"] and l["seo_meta"]
