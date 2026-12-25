@@ -150,7 +150,8 @@ def structure(pid: int):
         image_b64 = base64.b64encode(Path(vl_img).read_bytes()).decode()
     pim = generator.structure_product(p["name"], p["category"], p["features"],
                                       p["price"], p["target_market"], image_b64)
-    pim.setdefault("attributes", {})["category"] = pim.get("category_en", "General")
+    pim["attributes"] = pim.get("attributes") or {}
+    pim["attributes"]["category"] = pim.get("category_en", "General")
     db.update_product(pid, pim=pim, status="structured")
     images = imaging.process_product_image(p["image_path"], pid)
     log.info("商品 #%d 结构化完成 (%.2fs, 图片缓存=%s)", pid, time.time() - t0, images.get("cached"))
