@@ -127,7 +127,7 @@ def _check_item_length_max(rule, listing, image_path, pim):
 
 @register_check("attr_required")
 def _check_attr_required(rule, listing, image_path, pim):
-    attrs = (pim or {}).get("attributes", {}) if isinstance(pim, dict) else {}
+    attrs = (pim or {}).get("attributes") or {} if isinstance(pim, dict) else {}
     missing = [a for a in rule["attrs"] if not attrs.get(a)]
     ok = not missing
     return {"status": "pass" if ok else "fail", "observed": "齐全" if ok else "缺失: " + ", ".join(missing),
@@ -137,7 +137,7 @@ def _check_attr_required(rule, listing, image_path, pim):
 @register_check("keyword_hits")
 def _check_keyword_hits(rule, listing, image_path, pim):
     title = _field_text(listing, "title").lower()
-    keywords = (pim or {}).get("keywords", []) if isinstance(pim, dict) else []
+    keywords = (pim or {}).get("keywords") or [] if isinstance(pim, dict) else []
     hits = [k for k in keywords if k and k.lower() in title]
     ok = len(hits) >= rule.get("min_hits", 2)
     shown = ", ".join(hits[:3]) + ("…" if len(hits) > 3 else "")
@@ -247,7 +247,8 @@ def _fix_adjust_meta(rule, fixed, image_path, pim):
 @register_fix("autofill_attr")
 def _fix_autofill_attr(rule, fixed, image_path, pim):
     pim = pim or {}
-    attrs = pim.setdefault("attributes", {})
+    attrs = pim.get("attributes") or {}
+    pim["attributes"] = attrs
     defaults = {"material": "Premium ABS", "color": "Classic Black", "category": pim.get("category", "General")}
     for a in rule.get("attrs", []):
         attrs.setdefault(a, defaults.get(a, "N/A"))

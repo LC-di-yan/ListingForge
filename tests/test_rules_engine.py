@@ -156,3 +156,13 @@ def test_rules_hot_reload(tmp_path):
     finally:
         shutil.move(backup, rules_dir / "shopify.json")
         rules_engine._RULE_CACHE.pop("shopify", None)
+
+
+def test_null_keywords_and_attributes_do_not_crash():
+    """pim 中 keywords/attributes 为 null（真实模型 JSON 可能返回）时按空处理，校验不抛异常"""
+    report = rules_engine.validate("amazon", base_listing(), "", {"keywords": None})
+    kw = next(c for c in report["checks"] if c["id"] == "title_keywords")
+    assert kw["status"] == "warn"  # 0 命中，按 warn 提示而非崩溃
+    report = rules_engine.validate("aliexpress", base_listing(), "", {"attributes": None})
+    attr = next(c for c in report["checks"] if c["id"] == "attr_required")
+    assert attr["status"] == "fail"  # 属性缺失如实报缺失，不抛 AttributeError
