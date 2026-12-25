@@ -81,3 +81,13 @@ def test_empty_selling_points_does_not_crash():
     for platform in PLATFORM_SPEC:
         l = generate_listing_mock(pim, platform, "en")
         assert l["title"] and l["bullets"] and l["seo_meta"]
+
+
+def test_null_selling_points_and_scenarios_do_not_crash():
+    """卖点/场景为 null 或空列表（真实模型 JSON 可能返回）时兜底默认值，不抛异常"""
+    pim = structure_product_mock("竹制牙刷", "牙刷", [], 6.99, "")
+    pim["selling_points"] = None
+    pim["use_scenarios"] = []
+    for platform in PLATFORM_SPEC:
+        l = generate_listing_mock(pim, platform, "en")
+        assert l["title"] and l["bullets"] and l["description"] and l["seo_meta"]

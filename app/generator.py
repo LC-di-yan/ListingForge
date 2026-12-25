@@ -144,12 +144,12 @@ def _title_en(pim: dict, platform: str) -> str:
     name_en = pim.get("category_en", "Product")
     attrs = pim.get("attributes", {})
     material, color = attrs.get("material", ""), attrs.get("color", "")
-    sp = pim.get("selling_points", [])
+    sp = pim.get("selling_points") or []
     f1 = _short(sp[0], 32) if sp else "Smart Design"
     f2 = _short(sp[1], 26) if len(sp) > 1 else "Portable"
-    scene = pim.get("use_scenarios", ["daily use"])[0]
+    scene = (pim.get("use_scenarios") or ["daily use"])[0]
     # 关键词布局：标题需命中 PIM 核心关键词 ≥2 个（title_keywords 规则）
-    kws = [k for k in pim.get("keywords", []) if k.lower() not in name_en.lower()]
+    kws = [k for k in (pim.get("keywords") or []) if k.lower() not in name_en.lower()]
     kw0 = kws[0] if kws else ""
     if platform == "amazon":
         t = f"{name_en} {material} {color} with {f1}, {f2} for {scene}" + (f", {kw0}" if kw0 else "")
@@ -167,7 +167,7 @@ def _title_en(pim: dict, platform: str) -> str:
 
 def _bullets_en(pim: dict, n: int) -> list:
     leads = LANG_PACK["en"]["bullet_leads"]
-    sp = pim.get("selling_points", [])
+    sp = pim.get("selling_points") or []
     aud = _audience_en(pim)
     bullets = []
     for i in range(n):
@@ -179,8 +179,8 @@ def _bullets_en(pim: dict, n: int) -> list:
 
 def _description_en(pim: dict) -> str:
     name_en = pim.get("category_en", "Product")
-    sp = pim.get("selling_points", [])
-    scene = pim.get("use_scenarios", ["daily use"])[0]
+    sp = pim.get("selling_points") or []
+    scene = (pim.get("use_scenarios") or ["daily use"])[0]
     if sp:
         hook = f"Meet the {name_en} — {sp[0].lower().rstrip('.')}, designed for {scene}."
         body = " ".join(x.rstrip(".") + "." for x in sp[1:5])
