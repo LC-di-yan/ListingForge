@@ -186,13 +186,14 @@ def _check_image_min_px(rule, listing, image_path, pim):
 @register_fix("truncate")
 def _fix_truncate(rule, fixed, image_path, pim):
     mx = rule.get("max", 0)
-    if len(fixed.get("title", "")) > mx:
-        fixed["title"] = word_cut(fixed["title"], mx)
+    title = fixed.get("title") or ""
+    if len(title) > mx:
+        fixed["title"] = word_cut(title, mx)
 
 
 @register_fix("strip_banned")
 def _fix_strip_banned(rule, fixed, image_path, pim):
-    text = fixed.get("title", "")
+    text = fixed.get("title") or ""
     for w in rule.get("words", []):
         text = re.sub(re.escape(w), "", text, flags=re.IGNORECASE)
     fixed["title"] = re.sub(r"\s{2,}", " ", re.sub(r"\s+,", ",", text)).strip(" ,|-")
@@ -200,7 +201,7 @@ def _fix_strip_banned(rule, fixed, image_path, pim):
 
 @register_fix("strip_banned_desc")
 def _fix_strip_banned_desc(rule, fixed, image_path, pim):
-    text = fixed.get("description", "")
+    text = fixed.get("description") or ""
     for w in rule.get("words", []):
         text = re.sub(re.escape(w), "proven performance", text, flags=re.IGNORECASE)
     fixed["description"] = text
@@ -208,7 +209,7 @@ def _fix_strip_banned_desc(rule, fixed, image_path, pim):
 
 @register_fix("strip_emoji")
 def _fix_strip_emoji(rule, fixed, image_path, pim):
-    fixed["title"] = EMOJI_RE.sub("", fixed.get("title", "")).strip()
+    fixed["title"] = EMOJI_RE.sub("", fixed.get("title") or "").strip()
 
 
 @register_fix("adjust_bullets")
@@ -224,20 +225,20 @@ def _fix_adjust_bullets(rule, fixed, image_path, pim):
 
 @register_fix("truncate_bullets")
 def _fix_truncate_bullets(rule, fixed, image_path, pim):
-    fixed["bullets"] = [word_cut(b, rule["max"]) if len(b) > rule["max"] else b
+    fixed["bullets"] = [word_cut(b or "", rule["max"]) if len(b or "") > rule["max"] else b
                         for b in (fixed.get("bullets") or [])]
 
 
 @register_fix("pad_description")
 def _fix_pad_description(rule, fixed, image_path, pim):
-    desc = fixed.get("description", "")
+    desc = fixed.get("description") or ""
     if len(desc) < rule.get("min", 150):
         fixed["description"] = desc + " Every unit is inspected before shipment. " * 4
 
 
 @register_fix("adjust_meta")
 def _fix_adjust_meta(rule, fixed, image_path, pim):
-    meta = fixed.get("seo_meta", "")
+    meta = fixed.get("seo_meta") or ""
     lo, hi = rule.get("min", 120), rule.get("max", 160)
     if len(meta) < lo:
         meta = meta + " Shop now with fast delivery and dedicated support."

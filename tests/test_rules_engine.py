@@ -92,6 +92,15 @@ def test_bullets_count_autofix():
     assert any(f["rule"] == "bullets_count" for f in fix_log["fixed"])
 
 
+def test_autofix_tolerates_null_listing_fields():
+    """标题/五点/描述/SEO 为 null（真实模型 JSON 可能返回）时改写钩子兜底，不抛 TypeError"""
+    null_listing = {"title": None, "bullets": None, "description": None, "seo_meta": None}
+    fixed, _ = rules_engine.autofix("amazon", null_listing, "", None)
+    assert isinstance(fixed["bullets"], list) and fixed["description"]
+    fixed_shop, _ = rules_engine.autofix("shopify", null_listing, "", None)
+    assert fixed_shop["seo_meta"]
+
+
 def test_aliexpress_attr_required():
     l = base_listing()
     report = rules_engine.validate("aliexpress", l, "", None)

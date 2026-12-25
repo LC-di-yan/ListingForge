@@ -149,7 +149,7 @@ python run.py   # 启动后另开终端
 curl http://127.0.0.1:8000/api/meta          # {"mode":"mock"...}
 curl -X POST http://127.0.0.1:8000/api/products/sample/bottle
 
-# 测试套件（43 个用例：规则引擎 / 生成器 / 图片管线 / qwen 双轨 mock 传输层 / API 全流程含幂等、安全与导出回归）
+# 测试套件（44 个用例：规则引擎 / 生成器 / 图片管线 / qwen 双轨 mock 传输层 / API 全流程含幂等、安全与导出回归）
 pip install -r requirements-dev.txt && python -m pytest
 ```
 
