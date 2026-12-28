@@ -236,6 +236,9 @@ def autofix(lid: int):
         raise HTTPException(404, "Listing 不存在")
     p = db.get_product(l["product_id"])
     fixed, fix_log = rules_engine.autofix(l["platform"], l, _main_image(p), p.get("pim"))
+    # autofill_attr 钩子在内存里补齐的 PIM 默认属性需回写落库，否则重新读取仍是旧 PIM
+    if p.get("pim") is not None:
+        db.update_product(p["id"], pim=p["pim"])
     db.update_listing(lid, title=fixed["title"], bullets=fixed["bullets"],
                       description=fixed["description"], seo_meta=fixed.get("seo_meta", ""))
     report = rules_engine.validate(l["platform"], db.get_listing(lid),

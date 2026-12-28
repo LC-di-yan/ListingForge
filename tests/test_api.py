@@ -121,6 +121,25 @@ def test_autofix_log_persisted(client, structured_bottle):
     assert l2["validation"]["last_autofix"]["fixed"]
 
 
+def test_autofix_persists_pim_attrs(client):
+    """autofill_attr 补齐的 PIM 默认属性随 autofix 回写落库（回归：改写后重读仍是旧 PIM）"""
+    import app.database as db
+    r = client.post("/api/products", data={"name": "测试保温杯", "features": "保温;便携"})
+    assert r.status_code == 200
+    pid = r.json()["id"]
+    pim = {"product_name": "测试保温杯", "category_en": "Insulated Water Bottle",
+           "attributes": {"category": "Insulated Water Bottle"},
+           "keywords": ["insulated water bottle"], "selling_points": ["Keeps warm"],
+           "use_scenarios": ["travel"]}
+    db.update_product(pid, pim=pim, status="structured")
+    ls = client.post(f"/api/products/{pid}/generate",
+                     data={"platforms": ["aliexpress"], "languages": ["en"]}).json()["listings"]
+    client.post(f"/api/listings/{ls[0]['id']}/autofix")
+    p2 = db.get_product(pid)
+    assert p2["pim"]["attributes"].get("material")
+    assert p2["pim"]["attributes"].get("color")
+
+
 def test_export_csv(client, structured_bottle):
     """物料导出 CSV：行数/表头/逗号换行转义/UTF-8 BOM（v1.4 F1）"""
     import csv
