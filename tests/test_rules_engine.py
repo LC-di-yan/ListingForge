@@ -175,3 +175,19 @@ def test_null_keywords_and_attributes_do_not_crash():
     report = rules_engine.validate("aliexpress", base_listing(), "", {"attributes": None})
     attr = next(c for c in report["checks"] if c["id"] == "attr_required")
     assert attr["status"] == "fail"  # 属性缺失如实报缺失，不抛 AttributeError
+
+
+def test_abnormal_type_keywords_and_attributes_do_not_crash():
+    """attributes/keywords 为数组/数字等异常类型（模型 JSON 类型漂移）时按空兜底，不抛 AttributeError/TypeError"""
+    report = rules_engine.validate("aliexpress", base_listing(), "", {"attributes": ["material", "color"]})
+    attr = next(c for c in report["checks"] if c["id"] == "attr_required")
+    assert attr["status"] == "fail"  # 属性缺失如实报缺失
+    report = rules_engine.validate("amazon", base_listing(), "", {"keywords": 123})
+    kw = next(c for c in report["checks"] if c["id"] == "title_keywords")
+    assert kw["status"] == "warn"  # 0 命中，按 warn 提示而非崩溃
+    report = rules_engine.validate("amazon", base_listing(), "", {"keywords": ["thermos", 42]})
+    kw = next(c for c in report["checks"] if c["id"] == "title_keywords")
+    assert kw["status"] in ("pass", "warn")
+    # autofill_attr 钩子对异常类型 attributes 同样兜底，不抛 AttributeError
+    fixed, _ = rules_engine.autofix("aliexpress", base_listing(), "", {"attributes": ["material"]})
+    assert fixed is not None
