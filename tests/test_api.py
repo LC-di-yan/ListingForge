@@ -80,6 +80,31 @@ def test_publish_twice_rejected(client, structured_bottle):
     assert client.post(f"/api/products/{pid}/publish").status_code == 400
 
 
+def test_publish_partial_failure_keeps_product_not_published(client, structured_bottle, monkeypatch):
+    """批量上架部分失败：失败物料保留 approved 待重试，商品不汇总标记为已上架"""
+    import app.main as main
+    pid = structured_bottle
+    ls = client.post(f"/api/products/{pid}/generate",
+                     data={"platforms": ["amazon", "aliexpress"], "languages": ["en"]}).json()["listings"]
+    for l in ls:
+        client.post(f"/api/listings/{l['id']}/approve")
+
+    def flaky(p, l):
+        if l["platform"] == "aliexpress":
+            return False, "模拟平台限流"
+        return True, "上架成功"
+    monkeypatch.setattr(main, "fake_adapter_publish", flaky)
+
+    r = client.post(f"/api/products/{pid}/publish").json()
+    failed = [t for t in r["tasks"] if t["status"] == "failed"]
+    assert len(failed) == 1
+    product = client.get(f"/api/products/{pid}").json()
+    assert product["status"] != "published"  # 部分失败不汇总为已上架
+    alx = next(l for l in ls if l["platform"] == "aliexpress")
+    fresh = next(x for x in client.get(f"/api/products/{pid}/listings").json() if x["id"] == alx["id"])
+    assert fresh["status"] == "approved"  # 失败物料留待重试
+
+
 def test_upload_filename_traversal_blocked(client, tmp_path):
     """路径穿越文件名被净化（v1.2 R2 安全回归）"""
     r = client.post("/api/products", data={"name": "t"},
