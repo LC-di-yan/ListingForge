@@ -66,6 +66,7 @@ PLATFORM_SPEC = {
 
 def structure_product_mock(name: str, category: str, features: list, price: float,
                            target_market: str) -> dict:
+    features = features or []
     cat_key = next((k for k in CATEGORY_MAP if k in f"{name}{category}"), None)
     cat = CATEGORY_MAP.get(cat_key, {"en": category or "Lifestyle Product",
                                      "audience": target_market or "global buyers",
@@ -321,12 +322,12 @@ LOCALIZED_LIBRARY = {
 
 def generate_listing_mock(pim: dict, platform: str, language: str = "en") -> dict:
     pim = dict(pim)
-    # 真实模型 JSON 可能把字段返回为 null，这里统一兜底成空结构，避免下游 .get/.lower 崩溃
-    pim["attributes"] = pim.get("attributes") or {}
-    pim["keywords"] = pim.get("keywords") or []
-    pim["selling_points"] = pim.get("selling_points") or []
-    pim["use_scenarios"] = pim.get("use_scenarios") or ["daily use"]
-    pim["category_en"] = pim.get("category_en") or "Product"
+    # 真实模型 JSON 可能把字段返回为 null 或异常类型，这里统一兜底成空结构，避免下游 .get/.lower 崩溃
+    pim["attributes"] = pim.get("attributes") if isinstance(pim.get("attributes"), dict) else {}
+    pim["keywords"] = [k for k in pim.get("keywords") if isinstance(k, str)] if isinstance(pim.get("keywords"), list) else []
+    pim["selling_points"] = [s for s in pim.get("selling_points") if isinstance(s, str)] if isinstance(pim.get("selling_points"), list) else []
+    pim["use_scenarios"] = pim.get("use_scenarios") if isinstance(pim.get("use_scenarios"), list) and pim.get("use_scenarios") else ["daily use"]
+    pim["category_en"] = pim.get("category_en") if isinstance(pim.get("category_en"), str) else "Product"
     spec = PLATFORM_SPEC[platform]
     n_bullets = spec["bullets"]
     title = _title_en(pim, platform)

@@ -94,3 +94,18 @@ def test_null_selling_points_and_scenarios_do_not_crash():
     for platform in PLATFORM_SPEC:
         l = generate_listing_mock(pim, platform, "en")
         assert l["title"] and l["bullets"] and l["description"] and l["seo_meta"]
+
+
+def test_abnormal_type_pim_fields_do_not_crash():
+    """attributes/keywords/卖点/场景为数组/数字/字符串等异常类型时按空兜底，不抛 AttributeError/TypeError"""
+    pim = {"category_en": 7, "attributes": ["material", "color"], "keywords": 123,
+           "selling_points": "not-a-list", "use_scenarios": None}
+    for platform in PLATFORM_SPEC:
+        l = generate_listing_mock(pim, platform, "en")
+        assert l["title"] and l["bullets"] and l["description"] and l["seo_meta"]
+
+
+def test_structure_mock_features_none_does_not_crash():
+    """features 缺失为 None 时兜底空列表，避免 ' '.join 抛 TypeError"""
+    pim = structure_product_mock("竹制牙刷", "牙刷", None, 6.99, "")
+    assert pim["selling_points"] == []
