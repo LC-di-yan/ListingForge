@@ -62,6 +62,49 @@ PLATFORM_SPEC = {
     "shopify": {"label": "Shopify", "title_max": 70, "bullets": 4},
 }
 
+# ---------- 模型输出类型兜底（mock/qwen 共用，防止畸形 JSON 打到下游崩 TypeError） ----------
+
+def _coerce_str(value, default: str = "") -> str:
+    """非字符串字段归一成字符串：None → 默认空串，其余类型 str() 转换，避免 len()/.lower() 崩溃"""
+    if value is None:
+        return default
+    return value if isinstance(value, str) else str(value)
+
+
+def _coerce_str_list(value) -> list:
+    """非列表字段归一成字符串数组：列表逐项转 str；分号/换行分隔的字符串切成多条；其余类型空列表"""
+    if isinstance(value, list):
+        return [s if isinstance(s, str) else str(s) for s in value if s is not None]
+    if isinstance(value, str) and value.strip():
+        return [part.strip() for part in re.split(r"[;\n；]", value) if part.strip()]
+    return []
+
+
+def _normalize_pim(pim: dict) -> dict:
+    """真实模型 PIM 类型兜底：与 mock 入口同一套规范（属性字典 / 关键词·卖点·场景字符串数组 / 类目英文名）"""
+    if not isinstance(pim, dict):
+        return {}
+    pim = dict(pim)
+    pim["attributes"] = pim.get("attributes") if isinstance(pim.get("attributes"), dict) else {}
+    pim["keywords"] = [k for k in pim.get("keywords") if isinstance(k, str)] if isinstance(pim.get("keywords"), list) else []
+    pim["selling_points"] = [s for s in pim.get("selling_points") if isinstance(s, str)] if isinstance(pim.get("selling_points"), list) else []
+    pim["use_scenarios"] = pim.get("use_scenarios") if isinstance(pim.get("use_scenarios"), list) and pim.get("use_scenarios") else ["daily use"]
+    pim["category_en"] = pim.get("category_en") if isinstance(pim.get("category_en"), str) else "Product"
+    return pim
+
+
+def _normalize_listing(data: dict) -> dict:
+    """真实模型 Listing 类型兜底：标题/描述/SEO Meta 归字符串，五点归字符串数组，下游规则引擎不再崩类型"""
+    if not isinstance(data, dict):
+        data = {}
+    return {
+        "title": _coerce_str(data.get("title")),
+        "bullets": _coerce_str_list(data.get("bullets")),
+        "description": _coerce_str(data.get("description")),
+        "seo_meta": _coerce_str(data.get("seo_meta")),
+    }
+
+
 # ---------- F1 结构化 ----------
 
 def structure_product_mock(name: str, category: str, features: list, price: float,
@@ -321,13 +364,8 @@ LOCALIZED_LIBRARY = {
 
 
 def generate_listing_mock(pim: dict, platform: str, language: str = "en") -> dict:
-    pim = dict(pim)
     # 真实模型 JSON 可能把字段返回为 null 或异常类型，这里统一兜底成空结构，避免下游 .get/.lower 崩溃
-    pim["attributes"] = pim.get("attributes") if isinstance(pim.get("attributes"), dict) else {}
-    pim["keywords"] = [k for k in pim.get("keywords") if isinstance(k, str)] if isinstance(pim.get("keywords"), list) else []
-    pim["selling_points"] = [s for s in pim.get("selling_points") if isinstance(s, str)] if isinstance(pim.get("selling_points"), list) else []
-    pim["use_scenarios"] = pim.get("use_scenarios") if isinstance(pim.get("use_scenarios"), list) and pim.get("use_scenarios") else ["daily use"]
-    pim["category_en"] = pim.get("category_en") if isinstance(pim.get("category_en"), str) else "Product"
+    pim = _normalize_pim(pim)
     spec = PLATFORM_SPEC[platform]
     n_bullets = spec["bullets"]
     title = _title_en(pim, platform)
@@ -369,7 +407,10 @@ def _dashscope_chat(messages: list, model: str = CHAT_MODEL, image_b64: str | No
 
 def _extract_json(text: str) -> dict:
     m = re.search(r"\{[\s\S]*\}", text)
-    return json.loads(m.group(0)) if m else {}
+    if not m:
+        return {}
+    parsed = json.loads(m.group(0))
+    return parsed if isinstance(parsed, dict) else {}
 
 
 def structure_product_real(name: str, category: str, features: list, price: float,
@@ -385,7 +426,7 @@ def structure_product_real(name: str, category: str, features: list, price: floa
         text = _dashscope_chat([{"role": "user", "content": prompt}], VL_MODEL, image_b64)
     else:
         text = _dashscope_chat([{"role": "user", "content": prompt}])
-    pim = _extract_json(text)
+    pim = _normalize_pim(_extract_json(text))
     pim["source"] = f"百炼 {VL_MODEL if image_b64 else CHAT_MODEL}"
     return pim
 
@@ -401,7 +442,7 @@ def generate_listing_real(pim: dict, platform: str, language: str = "en") -> dic
         f"为平台 {spec['label']} 生成 {language} 语言 Listing。硬性规则：{constraint}。"
         f"输出 JSON: {{title(≤{spec['title_max']}字符), bullets({spec['bullets']}条), description, seo_meta}}。只输出 JSON。"
     )
-    data = _extract_json(_dashscope_chat([{"role": "user", "content": prompt}]))
+    data = _normalize_listing(_extract_json(_dashscope_chat([{"role": "user", "content": prompt}])))
     data.update({"platform": platform, "language": language, "source": f"百炼 {CHAT_MODEL}"})
     return data
 

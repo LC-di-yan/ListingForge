@@ -70,6 +70,38 @@ def test_generate_real_path_parses_listing(monkeypatch):
     assert data["source"] == "百炼 " + generator.CHAT_MODEL
 
 
+def test_extract_json_guarantees_dict():
+    """模型回包不含 JSON 对象（无花括号）时返回空 dict，避免下游 .update/下标访问崩 AttributeError"""
+    assert generator._extract_json("没有 JSON 的一段话") == {}
+    assert isinstance(generator._extract_json('{"title": "X"}'), dict)
+
+
+def test_structure_real_normalizes_malformed_pim(monkeypatch):
+    """真实模型 PIM 畸形类型：attributes 数组 / keywords 数字 / 卖点字符串 / 场景 null / 类目英文名数字 → 归一空结构"""
+    malformed = {"product_name": "保温杯", "attributes": ["material", "color"], "category_en": 7,
+                 "keywords": 123, "selling_points": "not-a-list", "use_scenarios": None}
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test")
+    monkeypatch.setattr(httpx, "post", fake_dashscope(json.dumps(malformed, ensure_ascii=False)))
+    pim = generator.structure_product_real("保温杯", "保温杯", ["保温"], 9.9, "")
+    assert isinstance(pim["attributes"], dict)
+    assert pim["keywords"] == []
+    assert pim["selling_points"] == []
+    assert pim["use_scenarios"] == ["daily use"]
+    assert pim["category_en"] == "Product"
+
+
+def test_generate_real_normalizes_malformed_listing(monkeypatch):
+    """真实模型 Listing 畸形类型：title 数字 / bullets 分号字符串 / description 数字 / seo_meta null → 归一后规则校验不崩"""
+    malformed = {"title": 12345, "bullets": "First bullet; Second bullet", "description": 999, "seo_meta": None}
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test")
+    monkeypatch.setattr(httpx, "post", fake_dashscope(json.dumps(malformed, ensure_ascii=False)))
+    data = generator.generate_listing_real({"category_en": "Bottle"}, "amazon", "en")
+    assert data["title"] == "12345"
+    assert data["bullets"] == ["First bullet", "Second bullet"]
+    assert data["description"] == "999"
+    assert data["seo_meta"] == ""
+
+
 def test_structure_degrades_to_mock_on_error(monkeypatch):
     """百炼调用失败 → 自动降级 mock 且 source 标注原因（Demo 永不中断承诺）"""
     monkeypatch.setattr(generator, "MODE", "qwen")
