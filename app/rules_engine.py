@@ -62,8 +62,24 @@ def word_cut(s: str, n: int) -> str:
     return (head.rsplit(" ", 1)[0] if " " in head else head).rstrip(" ,;-–—:")
 
 
+def _coerce_text(value) -> str:
+    """非字符串字段归一成字符串：None → 空串，其余类型 str() 转换，避免 len()/.lower() 崩 TypeError"""
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else str(value)
+
+
+def _coerce_list(value) -> list:
+    """非列表字段归一成字符串数组：列表逐项转 str；分号/换行分隔的字符串切成多条；其余类型空列表"""
+    if isinstance(value, list):
+        return [v if isinstance(v, str) else str(v) for v in value]
+    if isinstance(value, str) and value.strip():
+        return [part.strip() for part in re.split(r"[;\n；]", value) if part.strip()]
+    return []
+
+
 def _field_text(listing: dict, field: str) -> str:
-    return listing.get(field) or ""
+    return _coerce_text(listing.get(field))
 
 
 # ---------------- 校验规则（按类型注册） ----------------
@@ -110,7 +126,7 @@ def _check_no_emoji(rule, listing, image_path, pim):
 
 @register_check("list_count")
 def _check_list_count(rule, listing, image_path, pim):
-    n = len(listing.get(rule.get("field", "")) or [])
+    n = len(_coerce_list(listing.get(rule.get("field", ""))))
     ok = rule["min"] <= n <= rule["max"]
     return {"status": "pass" if ok else "fail", "observed": f"{n} 条",
             "detail": f"要求 {rule['min']}-{rule['max']} 条"}
@@ -118,7 +134,7 @@ def _check_list_count(rule, listing, image_path, pim):
 
 @register_check("item_length_max")
 def _check_item_length_max(rule, listing, image_path, pim):
-    items = listing.get(rule.get("field", "")) or []
+    items = _coerce_list(listing.get(rule.get("field", "")))
     bad = [(i, len(s)) for i, s in enumerate(items, 1) if len(s) > rule["max"]]
     ok = not bad
     return {"status": "pass" if ok else "warn", "observed": "全部合规" if ok else f"超长 {len(bad)} 条",
@@ -253,7 +269,8 @@ def _fix_autofill_attr(rule, fixed, image_path, pim):
     raw_attrs = pim.get("attributes")
     attrs = raw_attrs if isinstance(raw_attrs, dict) else {}
     pim["attributes"] = attrs
-    defaults = {"material": "Premium ABS", "color": "Classic Black", "category": pim.get("category") or "General"}
+    defaults = {"material": "Premium ABS", "color": "Classic Black",
+                "category": pim.get("category_en") or pim.get("category") or "General"}
     for a in rule.get("attrs", []):
         attrs.setdefault(a, defaults.get(a, "N/A"))
 

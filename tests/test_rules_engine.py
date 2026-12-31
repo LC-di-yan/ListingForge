@@ -191,3 +191,20 @@ def test_abnormal_type_keywords_and_attributes_do_not_crash():
     # autofill_attr 钩子对异常类型 attributes 同样兜底，不抛 AttributeError
     fixed, _ = rules_engine.autofix("aliexpress", base_listing(), "", {"attributes": ["material"]})
     assert fixed is not None
+
+
+def test_listing_field_abnormal_types_do_not_crash():
+    """标题/五点/描述/SEO 为数字/列表等异常类型（模型 JSON 类型漂移）时按字符串兜底，校验不抛 TypeError/AttributeError"""
+    malformed = {"title": 12345, "bullets": [1, 2, 3], "description": 999, "seo_meta": ["meta"]}
+    for plat in rules_engine.PLATFORMS:
+        report = rules_engine.validate(plat, malformed, "", {"attributes": None, "keywords": None})
+        assert len(report["checks"]) == len(rules_engine.load_rules(plat)["rules"])
+        # 异常类型归一为字符串后，五点数量/长度如实计数，规则结论可由校验报告读出而非崩溃
+        assert all(c["status"] in ("pass", "fail", "warn") for c in report["checks"])
+
+
+def test_autofill_attr_default_category_uses_english_category():
+    """attributes 缺失时兜底类目优先取 category_en（英文类目），不再误用原始中文类目字段"""
+    pim = {"category_en": "Insulated Water Bottle", "attributes": {}}
+    fixed, _ = rules_engine.autofix("aliexpress", base_listing(), "", pim)
+    assert pim["attributes"]["category"] == "Insulated Water Bottle"
