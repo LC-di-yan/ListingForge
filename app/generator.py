@@ -81,7 +81,8 @@ def _coerce_str_list(value) -> list:
 
 
 def _normalize_pim(pim: dict) -> dict:
-    """真实模型 PIM 类型兜底：与 mock 入口同一套规范（属性字典 / 关键词·卖点·场景字符串数组 / 类目英文名）"""
+    """真实模型 PIM 类型兜底：与 mock 入口同一套规范（属性字典 / 关键词·卖点·场景字符串数组 / 类目英文名），
+    标量字段缺失或异常类型归一成字符串默认值，保证两条路径返回的字段集合与空值形态一致"""
     if not isinstance(pim, dict):
         return {}
     pim = dict(pim)
@@ -90,6 +91,9 @@ def _normalize_pim(pim: dict) -> dict:
     pim["selling_points"] = [s for s in pim.get("selling_points") if isinstance(s, str)] if isinstance(pim.get("selling_points"), list) else []
     pim["use_scenarios"] = pim.get("use_scenarios") if isinstance(pim.get("use_scenarios"), list) and pim.get("use_scenarios") else ["daily use"]
     pim["category_en"] = pim.get("category_en") if isinstance(pim.get("category_en"), str) else "Product"
+    pim["product_name"] = _coerce_str(pim.get("product_name"))
+    pim["category"] = _coerce_str(pim.get("category"))
+    pim["target_audience"] = _coerce_str(pim.get("target_audience"))
     return pim
 
 
@@ -427,6 +431,7 @@ def structure_product_real(name: str, category: str, features: list, price: floa
     else:
         text = _dashscope_chat([{"role": "user", "content": prompt}])
     pim = _normalize_pim(_extract_json(text))
+    pim["price_usd"] = price  # 与 mock 入口同形：价格取自录入参数，模型不回传该字段
     pim["source"] = f"百炼 {VL_MODEL if image_b64 else CHAT_MODEL}"
     return pim
 

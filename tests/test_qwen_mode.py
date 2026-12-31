@@ -125,3 +125,34 @@ def test_generate_degrades_to_mock_on_error(monkeypatch):
     pim = generator.structure_product_mock("保温杯", "保温杯", ["保温"], 9.9, "")
     data = generator.generate_listing(pim, "amazon", "en")
     assert data["source"] == "mock" and data["title"]
+
+
+def test_real_pim_matches_mock_shape(monkeypatch):
+    """真实路径 PIM 与 mock 同形：字段集合与标量/列表类型一致，模型缺键按默认值补齐，不缺键、不返 None"""
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test")
+    minimal = {"category_en": "Insulated Water Bottle", "attributes": {"material": "Steel"}}
+    monkeypatch.setattr(httpx, "post", fake_dashscope(json.dumps(minimal, ensure_ascii=False)))
+    real = generator.structure_product_real("保温杯", "保温杯", ["保温"], 25.99, "欧美")
+    mock = generator.structure_product_mock("保温杯", "保温杯", ["保温"], 25.99, "欧美")
+    assert set(real) == set(mock)  # 字段集合一致
+    for key in ("product_name", "category", "category_en", "target_audience", "source"):
+        assert isinstance(real[key], str), (key, type(real[key]))
+    assert isinstance(real["attributes"], dict)
+    for key in ("selling_points", "keywords", "use_scenarios"):
+        assert isinstance(real[key], list) and all(isinstance(x, str) for x in real[key])
+    assert isinstance(real["price_usd"], (int, float))
+
+
+def test_real_listing_matches_mock_shape(monkeypatch):
+    """真实路径 Listing 与 mock 同形：标题/描述/SEO/平台/语言/来源为字符串，五点为字符串数组"""
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test")
+    listing = {"title": "Great Bottle", "bullets": ["A", "B", "C", "D", "E"],
+               "description": "desc", "seo_meta": "meta"}
+    monkeypatch.setattr(httpx, "post", fake_dashscope(json.dumps(listing, ensure_ascii=False)))
+    real = generator.generate_listing_real({"category_en": "Bottle"}, "amazon", "en")
+    mock = generator.generate_listing_mock(
+        generator.structure_product_mock("保温杯", "保温杯", ["保温"], 9.9, ""), "amazon", "en")
+    assert set(real) == set(mock)
+    for key in ("title", "description", "seo_meta", "platform", "language", "source"):
+        assert isinstance(real[key], str), (key, type(real[key]))
+    assert isinstance(real["bullets"], list) and all(isinstance(x, str) for x in real["bullets"])
