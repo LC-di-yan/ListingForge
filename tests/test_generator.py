@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import app.generator as generator
 from app.generator import (LOCALIZED_LIBRARY, PLATFORM_SPEC, _short,
                            generate_listing_mock, structure_product_mock)
 
@@ -109,3 +110,13 @@ def test_structure_mock_features_none_does_not_crash():
     """features 缺失为 None 时兜底空列表，避免 ' '.join 抛 TypeError"""
     pim = structure_product_mock("竹制牙刷", "牙刷", None, 6.99, "")
     assert pim["selling_points"] == []
+
+
+def test_localized_listing_survives_missing_pack_key(monkeypatch):
+    """文案包缺 intro/outro 等 key 时回退中性默认值，仍产出完整 listing，不抛 KeyError"""
+    pim = structure_product_mock("竹制牙刷", "牙刷", ["软毛呵护牙龈"], 6.99, "")
+    monkeypatch.delitem(generator.LANG_PACK["es"], "intro")
+    monkeypatch.delitem(generator.LANG_PACK["es"], "outro")
+    listing = generator.generate_listing_mock(pim, "amazon", "es")
+    assert listing["title"] and listing["bullets"] and listing["description"] and listing["seo_meta"]
+    assert isinstance(listing["bullets"], list) and all(isinstance(b, str) for b in listing["bullets"])

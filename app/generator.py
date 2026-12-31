@@ -249,6 +249,8 @@ def _localized_listing(pim: dict, platform: str, language: str) -> dict:
                 "description": lib["desc"], "seo_meta": lib.get("seo") or lib["desc"][:155].strip()}
     pack = LANG_PACK.get(language, LANG_PACK["es"])
     words = pack.get("words", {})
+    intro = pack.get("intro", "")  # 文案包缺 key 时厚道回退中性空串，不再 KeyError
+    outro = pack.get("outro", "")
 
     def tx(s: str) -> str:
         for k, v in words.items():
@@ -258,10 +260,11 @@ def _localized_listing(pim: dict, platform: str, language: str) -> dict:
     title = tx(_title_en(pim, platform))[: spec["title_max"]].rstrip()
     bullets = [tx(b) for b in _bullets_en(pim, spec["bullets"])]
     desc = tx(_description_en(pim))
+    cat = pim.get("category_en", "product")
     if language == "ar":
-        description = f"{pack['intro'].format(cat=pim.get('category_en', 'product'))} {desc}{pack['outro']}"
+        description = f"{intro.format(cat=cat)} {desc}{outro}"
     else:
-        description = f"{pack['intro'].format(cat=pim.get('category_en', 'product'))}{desc}{pack['outro']}"
+        description = f"{intro.format(cat=cat)}{desc}{outro}"
     return {"title": title, "bullets": bullets, "description": description,
             "seo_meta": description[:155].strip()}
 
