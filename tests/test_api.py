@@ -105,6 +105,34 @@ def test_publish_partial_failure_keeps_product_not_published(client, structured_
     assert fresh["status"] == "approved"  # 失败物料留待重试
 
 
+def test_publish_adapter_exception_recorded_and_batch_continues(client, structured_bottle, monkeypatch):
+    """适配器抛异常（网络超时/限流）不拖垮整批：异常如实记为 failed 任务，其余物料照常上架，商品不汇总为已上架"""
+    import app.main as main
+    pid = structured_bottle
+    ls = client.post(f"/api/products/{pid}/generate",
+                     data={"platforms": ["amazon", "aliexpress"], "languages": ["en"]}).json()["listings"]
+    for l in ls:
+        client.post(f"/api/listings/{l['id']}/approve")
+
+    def boom(p, l):
+        if l["platform"] == "aliexpress":
+            raise RuntimeError("platform timeout")
+        return True, "上架成功"
+    monkeypatch.setattr(main, "fake_adapter_publish", boom)
+
+    r = client.post(f"/api/products/{pid}/publish").json()
+    failed = [t for t in r["tasks"] if t["status"] == "failed"]
+    succeeded = [t for t in r["tasks"] if t["status"] == "success"]
+    assert len(failed) == 1 and len(succeeded) == 1
+    assert "RuntimeError" in failed[0]["message"] and "platform timeout" in failed[0]["message"]
+    assert r["summary"] == {"total": 2, "success": 1, "failed": 1}
+    product = client.get(f"/api/products/{pid}").json()
+    assert product["status"] != "published"  # 部分失败不汇总为已上架
+    alx = next(l for l in ls if l["platform"] == "aliexpress")
+    fresh = next(x for x in client.get(f"/api/products/{pid}/listings").json() if x["id"] == alx["id"])
+    assert fresh["status"] == "approved"  # 失败物料留待重试
+
+
 def test_upload_filename_traversal_blocked(client, tmp_path):
     """路径穿越文件名被净化（v1.2 R2 安全回归）"""
     r = client.post("/api/products", data={"name": "t"},

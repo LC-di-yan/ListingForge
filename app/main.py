@@ -291,20 +291,25 @@ def publish(pid: int):
     if not approved:
         raise HTTPException(400, "没有已审核通过的 Listing，请先在审核工作台放行")
     t0 = time.time()
-    failed = 0
+    succeeded = failed = 0
     for l in approved:
         task = db.create_task(pid, l["id"], l["platform"], l["language"])
-        ok, msg = fake_adapter_publish(p, l)
+        try:
+            ok, msg = fake_adapter_publish(p, l)
+        except Exception as exc:  # 适配器异常（网络/限流/序列化）不拖垮整批，如实记为失败任务留待重试
+            ok, msg = False, f"上架异常: {type(exc).__name__}: {exc}"
         db.update_task(task["id"], status="success" if ok else "failed", message=msg)
         if ok:
+            succeeded += 1
             db.update_listing(l["id"], status="published")
         else:
             failed += 1
     # 部分失败时不把商品标记为已上架：失败物料保留 approved 待重试，避免汇总状态过度乐观
     if failed == 0:
         db.update_product(pid, status="published")
-    log.info("商品 #%d 上架 %d 个平台 (%.2fs)", pid, len(approved), time.time() - t0)
-    return {"tasks": db.list_tasks(pid)}
+    log.info("商品 #%d 上架成功 %d / %d 个平台 (%.2fs)", pid, succeeded, len(approved), time.time() - t0)
+    return {"tasks": db.list_tasks(pid),
+            "summary": {"total": len(approved), "success": succeeded, "failed": failed}}
 
 
 def fake_adapter_publish(p: dict, l: dict) -> tuple[bool, str]:
