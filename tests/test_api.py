@@ -86,6 +86,14 @@ def test_approve_reject_unknown_listing_returns_404(client):
     assert client.post("/api/listings/99999/reject").status_code == 404
 
 
+def test_generate_rejects_unknown_platform(client, structured_bottle):
+    """不支持的平台入参返回 400，不再落到生成器抛 KeyError 变成 500"""
+    r = client.post(f"/api/products/{structured_bottle}/generate",
+                    data={"platforms": "nope_platform", "languages": "en"})
+    assert r.status_code == 400
+    assert "不支持的平台" in r.json()["detail"]
+
+
 def test_publish_partial_failure_keeps_product_not_published(client, structured_bottle, monkeypatch):
     """批量上架部分失败：失败物料保留 approved 待重试，商品不汇总标记为已上架"""
     import app.main as main

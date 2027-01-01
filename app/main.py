@@ -169,6 +169,9 @@ def generate(pid: int, platforms: list[str] = Form(None), languages: list[str] =
         raise HTTPException(400, "请先执行 AI 结构化")
     platforms = platforms or rules_engine.PLATFORMS
     languages = languages or ["en"]
+    unknown_platforms = [p for p in platforms if p not in rules_engine.PLATFORMS]
+    if unknown_platforms:
+        raise HTTPException(400, f"不支持的平台: {', '.join(unknown_platforms)}")
     t0 = time.time()
     # 重建式生成：清除未发布的旧物料与未成功任务，重复生成不翻倍（published 物料保留）
     with db.get_conn() as conn:
