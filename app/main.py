@@ -272,11 +272,15 @@ def edit_listing(lid: int, title: str = Form(None), bullets: str = Form(None),
 
 @app.post("/api/listings/{lid}/approve")
 def approve(lid: int):
+    if not db.get_listing(lid):
+        raise HTTPException(404, "Listing 不存在")
     return db.update_listing(lid, status="approved")
 
 
 @app.post("/api/listings/{lid}/reject")
 def reject(lid: int):
+    if not db.get_listing(lid):
+        raise HTTPException(404, "Listing 不存在")
     return db.update_listing(lid, status="rejected")
 
 

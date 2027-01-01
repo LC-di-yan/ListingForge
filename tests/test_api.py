@@ -80,6 +80,12 @@ def test_publish_twice_rejected(client, structured_bottle):
     assert client.post(f"/api/products/{pid}/publish").status_code == 400
 
 
+def test_approve_reject_unknown_listing_returns_404(client):
+    """放行/驳回不存在的 Listing 返回 404，与校验/改稿/自动改写口径一致（不再 200 null）"""
+    assert client.post("/api/listings/99999/approve").status_code == 404
+    assert client.post("/api/listings/99999/reject").status_code == 404
+
+
 def test_publish_partial_failure_keeps_product_not_published(client, structured_bottle, monkeypatch):
     """批量上架部分失败：失败物料保留 approved 待重试，商品不汇总标记为已上架"""
     import app.main as main
